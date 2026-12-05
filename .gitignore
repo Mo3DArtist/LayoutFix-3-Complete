@@ -1,0 +1,17 @@
+/src/bin/
+/out/
+/build/*
+!/build/check_conversion.py
+!/build/check_editor.c
+!/build/mock_window_calls.h
+!/build/win64_abi.h
+*.obj
+*.pdb
+*.ilk
+*.so
+__pycache__/
+/upload/
+*.bundle
+/dist/
+/LayoutFix.exe
+/.codex/
