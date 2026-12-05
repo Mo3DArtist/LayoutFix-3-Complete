@@ -1,4 +1,12 @@
 #include "platform.h"
+#ifndef LF_CROSS_ABI
+/* Keep SDK UI Automation constants in one C translation unit. */
+#include <uiautomation.h>
+#ifndef UIA_IsReadOnlyAttributeId
+/* Some MinGW SDK releases omit this documented UI Automation identifier. */
+#define UIA_IsReadOnlyAttributeId 40015
+#endif
+#endif
 
 static const GUID automation_class={0xff48dba4,0x60ef,0x4201,{0xaa,0x87,0x54,0x10,0x3e,0xef,0x59,0x4e}};
 static const GUID automation_iid={0x30cbe57d,0xd9d0,0x452a,{0xab,0x13,0x7a,0xc5,0xac,0x48,0x25,0xee}};

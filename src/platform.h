@@ -17,11 +17,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 #include <oleauto.h>
-#include <uiautomation.h>
-#ifndef UIA_IsReadOnlyAttributeId
-/* Some MinGW SDK releases omit this documented UI Automation identifier. */
-#define UIA_IsReadOnlyAttributeId 40015
-#endif
+
 #endif
 #include "conversion.h"
 #include <stdlib.h>
