@@ -41,4 +41,6 @@ void lf_request(LONG cmd);
 void lf_hint(const Hint *hint);
 void lf_status(const wchar_t *message);
 bool lf_pointer_on_hint(void);
+bool lf_startup_enabled(void);
+bool lf_set_startup(bool enabled);
 #endif

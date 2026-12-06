@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8">
+<title>LayoutFix browser editor test</title>
+<div role="dialog" aria-label="كتابة منشور">
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true">
+    <p id="context"></p><p><strong>في الفيديو هتشوف </strong><span id="word">hg’vdrm</span><span>، وبعدها نكمل.</span></p>
+  </div>
+</div>
+<script>
+const editor = document.getElementById('editor');
+const word = document.getElementById('word');
+document.getElementById('context').textContent = 'فقرة سابقة في نفس المنشور. '.repeat(24);
+const expected = editor.textContent.replace(word.textContent, 'الطريقة');
+function placeCaret() {
+  editor.focus();
+  getSelection().collapse(word.firstChild, word.firstChild.length);
+}
+placeCaret();
+window.addEventListener('focus', placeCaret, {once:true});
+editor.addEventListener('input', () => {
+  if (editor.textContent === expected && editor.querySelector('strong')?.textContent === 'في الفيديو هتشوف ')
+    document.title = 'LayoutFix browser correction passed';
+});
+</script></html>

@@ -45,7 +45,8 @@ jobs:
             exit 0
           }
           if ($result -ne 0) { exit $result }
-          'Real EDIT and RichEdit controls passed one-click conversion and layout switching.' >> $env:GITHUB_STEP_SUMMARY
+          ./tests/browser_editor.ps1
+          'EDIT, RichEdit and Chrome passed one-click correction and layout switching. Startup registration and removal passed.' >> $env:GITHUB_STEP_SUMMARY
       - name: Package portable executable
         shell: pwsh
         run: ./scripts/package.ps1

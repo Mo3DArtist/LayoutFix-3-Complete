@@ -180,6 +180,10 @@ static void state(const wchar_t *s){
 int main(void){
     main_window=(HWND)900;popup=(HWND)901;worker_event=(HANDLE)905;
     prepare_provider();
+    ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);
+    assert(lf_startup_enabled());
+    ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);
+    assert(!lf_startup_enabled());
     for(classic=0;classic<=1;classic++){
         state(L"عربي اثممخ صخقمي ");assert(propose(&current));assert(lf_equal(current.after,L"hello world "));
         apply();assert(lf_equal(doc,L"عربي hello world ") && active==en && inserts==1 && sa==sb);
@@ -210,6 +214,10 @@ int main(void){
         state(L"h.d;");active=en;assert(propose(&current));active=ar;apply();assert(!inserts && !switches);
         state(L"b.l");active=en;assert(propose(&current));apply();assert(lf_equal(doc,L"لازم") && active==ar);
         state(L"hello world");active=en;assert(!propose(&current));
+        state(L"في الفيديو هتشوف hg’vdrm، وبعدين نكمّل");active=en;
+        sa=sb=(int)lf_len(L"في الفيديو هتشوف hg’vdrm");
+        assert(propose(&current) && lf_equal(current.after,L"الطريقة"));apply();
+        assert(lf_equal(doc,L"في الفيديو هتشوف الطريقة، وبعدين نكمّل") && active==ar);
         if(!classic){
             state(L"اثممخ");assert(propose(&current));focus_key=1;apply();assert(!inserts);
             state(L"h.d;");active=en;simulated_type=UIA_GroupControlTypeId;assert(propose(&current));apply();assert(lf_equal(doc,L"ازيك"));

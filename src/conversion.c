@@ -14,8 +14,11 @@ static bool digit(wchar_t c) { return c>=L'0' && c<=L'9'; }
 static bool arabic(wchar_t c) {
     return (c>=0x0600 && c<=0x06ff) || (c>=0xfb50 && c<=0xfdff) || (c>=0xfe70 && c<=0xfeff);
 }
-bool lf_boundary(wchar_t c) { return !c || (!arabic(c) && !latin(c) && !digit(c) && c!=L'_'); }
-static bool gap(wchar_t c) { return c==L' ' || c==0xa0; }
+bool lf_boundary(wchar_t c) {
+    return c==0x60c || c==0x61b || c==0x61f || c==0x61c ||
+           (!arabic(c) && !latin(c) && !digit(c) && c!=L'_');
+}
+static bool gap(wchar_t c) { return c==L' ' || c==0xa0 || c==0x202f || c==0x200e || c==0x200f || c==0x061c; }
 static wchar_t fold(wchar_t c) { return c>=L'A' && c<=L'Z' ? c-L'A'+L'a' : c; }
 static int ligature(wchar_t c, wchar_t *second) {
     if (c<0xfef5 || c>0xfefc) return 0;
@@ -130,8 +133,10 @@ static int english_score(const wchar_t *s, int n) {
     char word[65];
     if(n<=0 || n>64) return 0;
     for(int i=0;i<n;i++) {
-        if(!latin(s[i]) && s[i]!=L'\'' && !digit(s[i]) && s[i]!=L'-') return 0;
-        word[i]=(char)fold(s[i]);
+        wchar_t c=s[i];
+        if(c==0x2019 || c==0x2018) c=L'\'';
+        if(!latin(c) && c!=L'\'' && !digit(c) && c!=L'-') return 0;
+        word[i]=(char)fold(c);
     }
     word[n]=0;
     if(n==3 && (!strcmp(word,"yes") || !strcmp(word,"hey") || !strcmp(word,"you") ||
@@ -294,10 +299,16 @@ typedef enum { BREAK_RUN=-1, UNKNOWN_WORD, NEUTRAL, POSSIBLE, SHORT_WORD, ARABIC
 static Evidence arabic_token(const KeyMap *map,const wchar_t *s,int n,wchar_t *out,int *length) {
     *length=0;
     if(n>60 || looks_like_address(s,n) || english_score(s,n)>0) return BREAK_RUN;
+    if(n==1 && s[0]==L'.') {
+        out[0]=L'.';out[1]=0;*length=1;
+        return NEUTRAL;
+    }
     int letters=0,vowels=0,longest=0,consonants=0,key_marks=0,pos=0;
     bool neutral=true;
     for(int i=0;i<n;i++) {
         wchar_t c=s[i];
+        /* Rich editors can substitute a typographic apostrophe after typing. */
+        if(c==0x2019 || c==0x2018) c=L'\'';
         if(latin(c)) {
             ++letters; neutral=false;
             wchar_t x=fold(c);
@@ -320,6 +331,12 @@ static Evidence arabic_token(const KeyMap *map,const wchar_t *s,int n,wchar_t *o
     int size=normalize_word(out+a,b-a,normal);
     if(!size || !letters) return BREAK_RUN;
     if(arabic_known(normal,size)) return size>=3?ARABIC_WORD:SHORT_WORD;
+    /* A final period is also the Arabic zay key. Keep a sentence stop when
+       the whole word fails but the word before it is recognized. */
+    if(size>=4 && s[n-1]==L'.' && out[pos-1]==L'ز' && arabic_known(normal,size-1)) {
+        out[pos-1]=L'.';
+        return ARABIC_WORD;
+    }
     bool unlikely_english=key_marks>0 || longest>=4 || (letters>=3 && !vowels);
     if(unlikely_english && natural_pairs(normal,size)) {
         if(size>=5 && (key_marks || !vowels)) return ARABIC_WORD;
