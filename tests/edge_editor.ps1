@@ -24,6 +24,9 @@ function Wait-For($description, [scriptblock]$probe) {
         if ($result) { return $result }
         Start-Sleep -Milliseconds 120
     } while ([DateTime]::UtcNow -lt $timeout)
+    if ($window -eq [IntPtr]::Zero -and $readStartup) {
+        Write-Host "Startup match: $((& $readStartup) -eq $expected) exists: $([bool](& $readStartup))"
+    }
     if ($window -ne [IntPtr]::Zero) {
         Write-Host "Foreground matches: $([EditorDesktop]::GetForegroundWindow() -eq $window) Layout: $([EditorDesktop]::GetKeyboardLayout($thread))"
         Add-Type -AssemblyName UIAutomationClient
@@ -62,18 +65,22 @@ $english = [EditorDesktop]::LoadKeyboardLayout('00000409', 128)
 $arabic = [EditorDesktop]::LoadKeyboardLayout('00000401', 128)
 if ($english -eq [IntPtr]::Zero -or $arabic -eq [IntPtr]::Zero) { throw 'Keyboard layouts unavailable' }
 $window = [IntPtr]::Zero
-$utility = Start-Process (Resolve-Path "$PSScriptRoot/../LayoutFix.exe").Path -PassThru
+$executable = (Resolve-Path "$PSScriptRoot/../LayoutFix.exe").Path
+$utility = Start-Process $executable -PassThru
 try {
     # Check the actual tray command only on a disposable GitHub-hosted desktop.
     if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-        $tray = Wait-For 'LayoutFix tray' { [EditorDesktop]::FindWindow('LayoutFixTrayV3', $null) }
+        $tray = Wait-For 'LayoutFix tray' {
+            $handle = [EditorDesktop]::FindWindow('LayoutFixTrayV3', $null)
+            if ($handle -ne [IntPtr]::Zero) { $handle }
+        }
         $runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
-        $expected = '"' + $utility.Path + '"'
+        $expected = '"' + $executable + '"'
         $readStartup = { [Microsoft.Win32.Registry]::GetValue($runKey, 'LayoutFix', $null) }
         if (& $readStartup) { throw 'Unexpected pre-existing LayoutFix startup setting' }
-        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)
+        if (![EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)) { throw 'Tray command failed' }
         Wait-For 'the quoted startup command' { (& $readStartup) -eq $expected } | Out-Null
-        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)
+        if (![EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)) { throw 'Tray command failed' }
         Wait-For 'removal of the startup command' { $null -eq (& $readStartup) } | Out-Null
         Write-Host 'PASS startup registration and removal'
     }
