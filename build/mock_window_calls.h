@@ -76,3 +76,7 @@ HBRUSH GetSysColorBrush(int i){(void)i;return (HBRUSH)1;}COLORREF GetSysColor(in
 HGDIOBJ SelectObject(HDC dc,HGDIOBJ o){(void)dc;(void)o;return (HGDIOBJ)1;}
 int SetBkMode(HDC dc,int mode){(void)dc;return mode;}COLORREF SetTextColor(HDC dc,COLORREF c){(void)dc;return c;}
 int DrawTextW(HDC dc,const wchar_t*s,int n,RECT*r,UINT f){(void)dc;(void)s;(void)n;(void)r;(void)f;return 1;}
+
+static bool startup_enabled;
+bool lf_startup_enabled(void) { return startup_enabled; }
+bool lf_set_startup(bool enabled) { startup_enabled = enabled; return true; }

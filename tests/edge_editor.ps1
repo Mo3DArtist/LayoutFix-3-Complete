@@ -24,6 +24,34 @@ function Wait-For($description, [scriptblock]$probe) {
         if ($result) { return $result }
         Start-Sleep -Milliseconds 120
     } while ([DateTime]::UtcNow -lt $timeout)
+    if ($window -ne [IntPtr]::Zero) {
+        Write-Host "Foreground matches: $([EditorDesktop]::GetForegroundWindow() -eq $window) Layout: $([EditorDesktop]::GetKeyboardLayout($thread))"
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        $element = [Windows.Automation.AutomationElement]::FocusedElement
+        foreach ($level in 0..5) {
+            if (!$element) { break }
+            $info = $element.Current
+            Write-Host "UIA: $($info.ControlType.ProgrammaticName) enabled $($info.IsEnabled) password $($info.IsPassword) patterns $($element.GetSupportedPatterns().ProgrammaticName)"
+            $pattern = $null
+            if ($element.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
+                $ranges = $pattern.GetSelection()
+                Write-Host "Selections: $($ranges.Count)"
+                if ($ranges.Count -eq 1) {
+                    $r = $ranges[0]
+                    $readOnly = $r.GetAttributeValue([Windows.Automation.TextPattern]::IsReadOnlyAttribute)
+                    $units = [Windows.Automation.Text.TextUnit]::Character
+                    $left = $r.Clone()
+                    $moved = $left.MoveEndpointByUnit('Start', $units, -384)
+                    $right = $r.Clone()
+                    $after = $right.MoveEndpointByUnit('End', $units, 1)
+                    $before = $left.GetText(513)
+                    Write-Host "ReadOnly=$readOnly left=$moved length=$($before.Length) right=$after next=$([int][char]$right.GetText(1)[0]) suffixMatches=$($before.EndsWith("hg$([char]0x2019)vdrm"))"
+                }
+            }
+            $element = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($element)
+        }
+    }
     throw "Timed out waiting for $description"
 }
 $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe'
@@ -36,6 +64,19 @@ if ($english -eq [IntPtr]::Zero -or $arabic -eq [IntPtr]::Zero) { throw 'Keyboar
 $window = [IntPtr]::Zero
 $utility = Start-Process (Resolve-Path "$PSScriptRoot/../LayoutFix.exe").Path -PassThru
 try {
+    # Check the actual tray command only on a disposable GitHub-hosted desktop.
+    if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        $tray = Wait-For 'LayoutFix tray' { [EditorDesktop]::FindWindow('LayoutFixTrayV3', $null) }
+        $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $expected = '"' + $utility.Path + '"'
+        $readStartup = { Get-ItemPropertyValue $runKey LayoutFix -ErrorAction SilentlyContinue }
+        if (& $readStartup) { throw 'Unexpected pre-existing LayoutFix startup setting' }
+        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)
+        Wait-For 'the quoted startup command' { (& $readStartup) -eq $expected } | Out-Null
+        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)
+        Wait-For 'removal of the startup command' { $null -eq (& $readStartup) } | Out-Null
+        Write-Host 'PASS startup registration and removal'
+    }
     Start-Process $edge -ArgumentList "--user-data-dir=`"$profile`" --no-first-run --no-default-browser-check --app=`"$page`""
     $browser = Wait-For 'the local editor' {
         Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'LayoutFix browser editor test*' } | Select-Object -First 1

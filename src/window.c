@@ -15,7 +15,7 @@ static RECT hint_bounds;
 static int badge_dpi;
 static bool tray_added;
 
-enum { TRAY_MSG=WM_APP+12, MSG_RUNNING=WM_APP+13, PAUSE_ID=101, QUIT_ID, HELP_ID };
+enum { TRAY_MSG=WM_APP+12, MSG_RUNNING=WM_APP+13, PAUSE_ID=101, QUIT_ID, HELP_ID, STARTUP_ID };
 static const wchar_t *const help_text=
     L"اكتب في الشات عادي. لما تكتب بلغة كيبورد غلط، هتظهر ع أو EN جنب آخر حرف. "
     L"اضغط الأيقونة مرة واحدة لتصحيح الكلام وتبديل الكيبورد.";
@@ -151,6 +151,8 @@ static void place_hint(const Hint *h) {
 static void show_menu(void) {
     HMENU menu=CreatePopupMenu();if(!menu) return;
     AppendMenuW(menu,MF_STRING,HELP_ID,L"طريقة الاستخدام");
+    AppendMenuW(menu, MF_STRING | (lf_startup_enabled() ? MF_CHECKED : 0),
+                STARTUP_ID, L"التشغيل مع ويندوز");
     AppendMenuW(menu,MF_STRING|(is_paused()?MF_CHECKED:0),PAUSE_ID,L"إيقاف مؤقت");
     AppendMenuW(menu,MF_SEPARATOR,0,NULL);AppendMenuW(menu,MF_STRING,QUIT_ID,L"خروج");
     POINT p={0};GetCursorPos(&p);SetForegroundWindow(main_window);
@@ -179,6 +181,16 @@ static LRESULT CALLBACK ControllerProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     case WM_COMMAND:
         switch(LOWORD(w)) {
         case HELP_ID:MessageBoxW(hwnd,help_text,L"LayoutFix 3",MB_ICONINFORMATION|MB_RTLREADING);return 0;
+        case STARTUP_ID: {
+            bool enable = !lf_startup_enabled();
+            if (!lf_set_startup(enable) || lf_startup_enabled() != enable)
+                MessageBoxW(hwnd, L"تعذّر تغيير إعداد التشغيل مع ويندوز. تأكد من مسار البرنامج وصلاحيات حسابك.",
+                            L"LayoutFix", MB_ICONINFORMATION | MB_RTLREADING);
+            else
+                tray_icon(NIM_MODIFY, enable ? L"هيشتغل LayoutFix تلقائيًا عند تسجيل الدخول."
+                                             : L"تم إيقاف التشغيل التلقائي مع ويندوز.");
+            return 0;
+        }
         case PAUSE_ID:InterlockedExchange(&paused,!is_paused());hide_hint();lf_request(CMD_REFRESH);tray_icon(NIM_MODIFY,NULL);return 0;
         case QUIT_ID:DestroyWindow(hwnd);return 0;
         }

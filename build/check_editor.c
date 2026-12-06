@@ -180,6 +180,10 @@ static void state(const wchar_t *s){
 int main(void){
     main_window=(HWND)900;popup=(HWND)901;worker_event=(HANDLE)905;
     prepare_provider();
+    ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);
+    assert(lf_startup_enabled());
+    ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);
+    assert(!lf_startup_enabled());
     for(classic=0;classic<=1;classic++){
         state(L"عربي اثممخ صخقمي ");assert(propose(&current));assert(lf_equal(current.after,L"hello world "));
         apply();assert(lf_equal(doc,L"عربي hello world ") && active==en && inserts==1 && sa==sb);
