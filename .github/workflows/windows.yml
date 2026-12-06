@@ -45,6 +45,7 @@ jobs:
             exit 0
           }
           if ($result -ne 0) { exit $result }
+          ./tests/edge_editor.ps1
           'Real EDIT and RichEdit controls passed one-click conversion and layout switching.' >> $env:GITHUB_STEP_SUMMARY
       - name: Package portable executable
         shell: pwsh

@@ -210,6 +210,10 @@ int main(void){
         state(L"h.d;");active=en;assert(propose(&current));active=ar;apply();assert(!inserts && !switches);
         state(L"b.l");active=en;assert(propose(&current));apply();assert(lf_equal(doc,L"لازم") && active==ar);
         state(L"hello world");active=en;assert(!propose(&current));
+        state(L"في الفيديو هتشوف hg’vdrm، وبعدين نكمّل");active=en;
+        sa=sb=(int)lf_len(L"في الفيديو هتشوف hg’vdrm");
+        assert(propose(&current) && lf_equal(current.after,L"الطريقة"));apply();
+        assert(lf_equal(doc,L"في الفيديو هتشوف الطريقة، وبعدين نكمّل") && active==ar);
         if(!classic){
             state(L"اثممخ");assert(propose(&current));focus_key=1;apply();assert(!inserts);
             state(L"h.d;");active=en;simulated_type=UIA_GroupControlTypeId;assert(propose(&current));apply();assert(lf_equal(doc,L"ازيك"));

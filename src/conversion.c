@@ -14,8 +14,8 @@ static bool digit(wchar_t c) { return c>=L'0' && c<=L'9'; }
 static bool arabic(wchar_t c) {
     return (c>=0x0600 && c<=0x06ff) || (c>=0xfb50 && c<=0xfdff) || (c>=0xfe70 && c<=0xfeff);
 }
-bool lf_boundary(wchar_t c) { return !c || (!arabic(c) && !latin(c) && !digit(c) && c!=L'_'); }
-static bool gap(wchar_t c) { return c==L' ' || c==0xa0; }
+bool lf_boundary(wchar_t c) { return c==0x60c || c==0x61b || c==0x61f || !c || (!arabic(c) && !latin(c) && !digit(c) && c!=L'_'); }
+static bool gap(wchar_t c) { return c==L' ' || c==0xa0 || c==0x202f || c==0x200e || c==0x200f || c==0x061c; }
 static wchar_t fold(wchar_t c) { return c>=L'A' && c<=L'Z' ? c-L'A'+L'a' : c; }
 static int ligature(wchar_t c, wchar_t *second) {
     if (c<0xfef5 || c>0xfefc) return 0;
@@ -130,8 +130,10 @@ static int english_score(const wchar_t *s, int n) {
     char word[65];
     if(n<=0 || n>64) return 0;
     for(int i=0;i<n;i++) {
-        if(!latin(s[i]) && s[i]!=L'\'' && !digit(s[i]) && s[i]!=L'-') return 0;
-        word[i]=(char)fold(s[i]);
+        wchar_t c=s[i];
+        if(c==0x2019 || c==0x2018) c=L'\'';
+        if(!latin(c) && c!=L'\'' && !digit(c) && c!=L'-') return 0;
+        word[i]=(char)fold(c);
     }
     word[n]=0;
     if(n==3 && (!strcmp(word,"yes") || !strcmp(word,"hey") || !strcmp(word,"you") ||
@@ -298,6 +300,8 @@ static Evidence arabic_token(const KeyMap *map,const wchar_t *s,int n,wchar_t *o
     bool neutral=true;
     for(int i=0;i<n;i++) {
         wchar_t c=s[i];
+        /* Rich editors can substitute a typographic apostrophe after typing. */
+        if(c==0x2019 || c==0x2018) c=L'\'';
         if(latin(c)) {
             ++letters; neutral=false;
             wchar_t x=fold(c);
