@@ -67,9 +67,9 @@ try {
     # Check the actual tray command only on a disposable GitHub-hosted desktop.
     if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
         $tray = Wait-For 'LayoutFix tray' { [EditorDesktop]::FindWindow('LayoutFixTrayV3', $null) }
-        $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
         $expected = '"' + $utility.Path + '"'
-        $readStartup = { Get-ItemPropertyValue $runKey LayoutFix -ErrorAction SilentlyContinue }
+        $readStartup = { [Microsoft.Win32.Registry]::GetValue($runKey, 'LayoutFix', $null) }
         if (& $readStartup) { throw 'Unexpected pre-existing LayoutFix startup setting' }
         $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)
         Wait-For 'the quoted startup command' { (& $readStartup) -eq $expected } | Out-Null
