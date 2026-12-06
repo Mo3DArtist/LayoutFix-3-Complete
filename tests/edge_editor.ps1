@@ -5,7 +5,7 @@ using System;
 using System.Runtime.InteropServices;
 public static class EditorDesktop {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, IntPtr title);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr pid);
@@ -60,7 +60,7 @@ function Wait-For($description, [scriptblock]$probe) {
 $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe'
 $profile = Join-Path ([IO.Path]::GetTempPath()) ('LayoutFix-edge-' + [guid]::NewGuid())
 $page = [uri]::new((Resolve-Path "$PSScriptRoot/browser_editor.html").Path).AbsoluteUri
-if ([EditorDesktop]::FindWindow('LayoutFixTrayV3', $null) -ne [IntPtr]::Zero) { throw 'Close the running copy of LayoutFix before this test.' }
+if ([EditorDesktop]::FindWindow('LayoutFixTrayV3', [IntPtr]::Zero) -ne [IntPtr]::Zero) { throw 'Close the running copy of LayoutFix before this test.' }
 $english = [EditorDesktop]::LoadKeyboardLayout('00000409', 128)
 $arabic = [EditorDesktop]::LoadKeyboardLayout('00000401', 128)
 if ($english -eq [IntPtr]::Zero -or $arabic -eq [IntPtr]::Zero) { throw 'Keyboard layouts unavailable' }
@@ -71,7 +71,7 @@ try {
     # Check the actual tray command only on a disposable GitHub-hosted desktop.
     if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
         $tray = Wait-For 'LayoutFix tray' {
-            $handle = [EditorDesktop]::FindWindow('LayoutFixTrayV3', $null)
+            $handle = [EditorDesktop]::FindWindow('LayoutFixTrayV3', [IntPtr]::Zero)
             if ($handle -ne [IntPtr]::Zero) { $handle }
         }
         $runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -95,7 +95,7 @@ try {
     $thread = [EditorDesktop]::GetWindowThreadProcessId($window, [IntPtr]::Zero)
     $null = [EditorDesktop]::PostMessage($window, 0x50, [IntPtr]::Zero, $english)
     $badge = Wait-For 'the correction badge next to the editor' {
-        $h = [EditorDesktop]::FindWindow('LayoutFixBadgeV3', $null)
+        $h = [EditorDesktop]::FindWindow('LayoutFixBadgeV3', [IntPtr]::Zero)
         if ([EditorDesktop]::IsWindowVisible($h)) { $h }
     }
     $rect = New-Object EditorDesktop+Rect
