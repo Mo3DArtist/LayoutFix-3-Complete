@@ -90,6 +90,11 @@ for apostrophe in ("'", "’", "‘"):
     for mark in ("\u200f", "\u200e", "\u061c", "\u202f"):
         ar(raw + mark, "الطريقة" + mark)
 ar("don’t", None)
+ar("hg'vdrm.", "الطريقة.")
+ar("hg'vdrm .", "الطريقة .")
+ar("hg'vdrm . ", "الطريقة . ")
+ar("hello.", None)
+ar("uh,.", "عاوز")
 ar("h.d; dh whfd uhlg hdi","ازيك يا صابي عامل ايه")
 ar("h.d; dh whpfd uhlg hdi","ازيك يا صاحبي عامل ايه")
 ar("h.d; dh","ازيك يا")

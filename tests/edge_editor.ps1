@@ -1,4 +1,4 @@
-# Exercise the shipped application against a local structured contenteditable in Edge.
+# Exercise the shipped application against a local structured contenteditable in Chrome.
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System;
@@ -8,6 +8,7 @@ public static class EditorDesktop {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, IntPtr title);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr pid);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string name, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
@@ -28,6 +29,7 @@ function Wait-For($description, [scriptblock]$probe) {
         Write-Host "Startup match: $((& $readStartup) -eq $expected) exists: $([bool](& $readStartup))"
     }
     if ($window -ne [IntPtr]::Zero) {
+        Write-Host "Browser: $($browser.MainWindowTitle)"
         Write-Host "Foreground matches: $([EditorDesktop]::GetForegroundWindow() -eq $window) Layout: $([EditorDesktop]::GetKeyboardLayout($thread))"
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
@@ -57,8 +59,8 @@ function Wait-For($description, [scriptblock]$probe) {
     }
     throw "Timed out waiting for $description"
 }
-$edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe'
-$profile = Join-Path ([IO.Path]::GetTempPath()) ('LayoutFix-edge-' + [guid]::NewGuid())
+$chrome = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+$profile = Join-Path ([IO.Path]::GetTempPath()) ('LayoutFix-chrome-' + [guid]::NewGuid())
 $page = [uri]::new((Resolve-Path "$PSScriptRoot/browser_editor.html").Path).AbsoluteUri
 if ([EditorDesktop]::FindWindow('LayoutFixTrayV3', [IntPtr]::Zero) -ne [IntPtr]::Zero) { throw 'Close the running copy of LayoutFix before this test.' }
 $english = [EditorDesktop]::LoadKeyboardLayout('00000409', 128)
@@ -84,14 +86,19 @@ try {
         Wait-For 'removal of the startup command' { $null -eq (& $readStartup) } | Out-Null
         Write-Host 'PASS startup registration and removal'
     }
-    Start-Process $edge -ArgumentList "--user-data-dir=`"$profile`" --no-first-run --no-default-browser-check --app=`"$page`""
+    Start-Process $chrome -ArgumentList "--user-data-dir=`"$profile`" --no-first-run --no-default-browser-check --app=`"$page`""
     $browser = Wait-For 'the local editor' {
-        Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'LayoutFix browser editor test*' } | Select-Object -First 1
+        Get-Process chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'LayoutFix browser editor test*' } | Select-Object -First 1
     }
     $window = $browser.MainWindowHandle
     $shell = New-Object -ComObject WScript.Shell
-    $null = $shell.AppActivate($browser.Id)
-    Wait-For 'the editor to receive focus' { [EditorDesktop]::GetForegroundWindow() -eq $window } | Out-Null
+    Wait-For 'the editor to receive focus' {
+        if ([EditorDesktop]::GetForegroundWindow() -ne $window) {
+            $null = $shell.AppActivate($browser.Id)
+            $null = [EditorDesktop]::SetForegroundWindow($window)
+        }
+        [EditorDesktop]::GetForegroundWindow() -eq $window
+    } | Out-Null
     $thread = [EditorDesktop]::GetWindowThreadProcessId($window, [IntPtr]::Zero)
     $null = [EditorDesktop]::PostMessage($window, 0x50, [IntPtr]::Zero, $english)
     $badge = Wait-For 'the correction badge next to the editor' {
@@ -108,7 +115,7 @@ try {
         $browser.MainWindowTitle -like 'LayoutFix browser correction passed*'
     } | Out-Null
     Wait-For 'the Arabic keyboard layout' { [EditorDesktop]::GetKeyboardLayout($thread) -eq $arabic } | Out-Null
-    Write-Host 'PASS Edge contenteditable: badge click, in-place correction, formatting, Arabic layout'
+    Write-Host 'PASS Chrome contenteditable: badge click, in-place correction, formatting, Arabic layout'
 } finally {
     if ($window -ne [IntPtr]::Zero) { $null = [EditorDesktop]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
     if (!$utility.HasExited) { $utility.Kill(); $utility.WaitForExit() }
