@@ -6,7 +6,7 @@ tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
 files=(release/LayoutFix.exe release/dist/LayoutFix-Win11-x64.zip release/dist/SHA256SUMS.txt)
 for file in "${files[@]}"; do test -s "$file"; done
 (cd release/dist && sha256sum --check SHA256SUMS.txt --ignore-missing)
-expected_exe=$(awk '$2 == "LayoutFix.exe" {print $1}' release/dist/SHA256SUMS.txt)
+expected_exe=$(awk '{sub(/\r$/, "")} $2 == "LayoutFix.exe" {print $1}' release/dist/SHA256SUMS.txt)
 test -n "$expected_exe"
 test "$expected_exe" = "$(sha256sum release/LayoutFix.exe | cut -d ' ' -f 1)"
 if [[ -f media/LayoutFix-demo.mp4 ]]; then files+=(media/LayoutFix-demo.mp4); fi
