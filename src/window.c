@@ -13,7 +13,7 @@ static wchar_t latest_status[256];
 static UINT tray_restart;
 static RECT hint_bounds;
 static int badge_dpi;
-static bool tray_added;
+static bool tray_added,about_open;
 
 enum { TRAY_MSG=WM_APP+12, MSG_RUNNING=WM_APP+13, PAUSE_ID=101, QUIT_ID, HELP_ID, STARTUP_ID, TRAY_RETRY_ID };
 static const wchar_t *help_text(void) { return lf_text(
@@ -196,7 +196,10 @@ static LRESULT CALLBACK ControllerProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     case WM_COMMAND:
         switch(LOWORD(w)) {
         case HELP_ID:MessageBoxW(hwnd,help_text(),L"LayoutFix",MB_ICONINFORMATION|(lf_arabic()?MB_RTLREADING:0));return 0;
-        case ABOUT_ID:hide_hint();lf_about(hwnd);return 0;
+        case ABOUT_ID:
+            if(about_open) return 0;
+            hide_hint();tray_icon(NIM_MODIFY,L"");about_open=true;
+            lf_about(hwnd);about_open=false;return 0;
         case LANGUAGE_AR_ID:case LANGUAGE_EN_ID:
             if(!lf_set_language(LOWORD(w)==LANGUAGE_AR_ID))
                 MessageBoxW(hwnd,lf_text(L"تعذّر حفظ اللغة. حاول مرة تانية.",L"Could not save the language. Please try again."),
@@ -208,7 +211,7 @@ static LRESULT CALLBACK ControllerProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
             if (!lf_set_startup(enable) || lf_startup_enabled() != enable)
                 MessageBoxW(hwnd, lf_text(L"تعذّر تغيير إعداد التشغيل مع ويندوز. تأكد من مسار البرنامج وصلاحيات حسابك.",L"Could not change startup. Check the application path and your account permissions."),
                             L"LayoutFix", MB_ICONINFORMATION | (lf_arabic()?MB_RTLREADING:0));
-            else
+            else if(!about_open)
                 tray_icon(NIM_MODIFY, enable ? lf_text(L"هيشتغل LayoutFix تلقائيًا عند تسجيل الدخول.",L"LayoutFix will start in the background when you sign in.")
                                              : lf_text(L"تم إيقاف التشغيل التلقائي مع ويندوز.",L"Start with Windows is now disabled."));
             return 0;

@@ -157,6 +157,14 @@ try {
         if ([EditorDesktop]::GetForegroundWindow() -ne $window) {
             $null = $shell.AppActivate($browser.Id)
             $null = [EditorDesktop]::SetForegroundWindow($window)
+            # After a modal About dialog, Windows can reject programmatic focus.
+            # Activate the browser as a user would, without moving its text caret.
+            $activationBounds = New-Object EditorDesktop+Rect
+            if ([EditorDesktop]::GetWindowRect($window, [ref]$activationBounds)) {
+                $null = [EditorDesktop]::SetCursorPos([int](($activationBounds.Left+$activationBounds.Right)/2), $activationBounds.Top+16)
+                [EditorDesktop]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+                [EditorDesktop]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            }
         }
         [EditorDesktop]::GetForegroundWindow() -eq $window
     } | Out-Null
