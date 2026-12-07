@@ -92,3 +92,10 @@ int DrawTextW(HDC dc,const wchar_t*s,int n,RECT*r,UINT f){(void)dc;(void)s;(void
 static bool startup_enabled;
 bool lf_startup_enabled(void) { return startup_enabled; }
 bool lf_set_startup(bool enabled) { startup_enabled = enabled; return true; }
+
+static bool interface_arabic=true;
+bool lf_arabic(void) { return interface_arabic; }
+const wchar_t *lf_text(const wchar_t *ar,const wchar_t *en) { return interface_arabic?ar:en; }
+bool lf_set_language(bool ar) { interface_arabic=ar;return true; }
+void lf_load_language(void) {}
+void lf_about(HWND h) { (void)h; }

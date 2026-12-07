@@ -44,7 +44,7 @@ jobs:
           }
           if ($result -ne 0) { exit $result }
           ./tests/browser_editor.ps1
-          'EDIT, RichEdit and Chrome passed one-click correction and layout switching. Persisted background startup, single instance, registration and removal passed.' >> $env:GITHUB_STEP_SUMMARY
+          'EDIT, RichEdit and Chrome passed one-click correction and layout switching. Persisted background startup, single instance, registration and removal passed. Bilingual About, language persistence, and startup checkbox passed.' >> $env:GITHUB_STEP_SUMMARY
       - name: Package portable executable
         shell: pwsh
         run: ./scripts/package.ps1
@@ -62,7 +62,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-test-result
-          path: desktop-test.log
+          path: |
+            desktop-test.log
+            about-en.png
+            about-ar.png
           if-no-files-found: ignore
 
   release:

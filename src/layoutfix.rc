@@ -3,8 +3,8 @@
 1 RT_MANIFEST "layoutfix.manifest"
 
 1 VERSIONINFO
- FILEVERSION 3,1,1,0
- PRODUCTVERSION 3,1,1,0
+ FILEVERSION 3,2,0,0
+ PRODUCTVERSION 3,2,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS VOS_NT_WINDOWS32
@@ -15,9 +15,9 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "LayoutFix Arabic and English keyboard correction"
-   VALUE "FileVersion", "3.1.1"
+   VALUE "FileVersion", "3.2.0"
    VALUE "ProductName", "LayoutFix"
-   VALUE "ProductVersion", "3.1.1"
+   VALUE "ProductVersion", "3.2.0"
    VALUE "OriginalFilename", "LayoutFix.exe"
   END
  END
@@ -25,4 +25,27 @@ BEGIN
  BEGIN
   VALUE "Translation", 0x409, 1200
  END
+END
+
+// Native, keyboard-accessible About window. All displayed text is localized in ui.c.
+200 DIALOGEX 0, 0, 360, 302
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About LayoutFix"
+FONT 10, "Segoe UI"
+BEGIN
+ CONTROL "", 200, "STATIC", SS_ICON, 20, 19, 44, 44
+ LTEXT "LayoutFix", 201, 80, 17, 260, 26
+ LTEXT "", 202, 80, 47, 260, 20
+ LTEXT "", 213, 20, 77, 320, 12
+ LTEXT "", 203, 20, 96, 320, 28
+ CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 20, 131, 320, 1
+ LTEXT "", 204, 20, 142, 320, 14
+ LTEXT "Mohamed Fathi", 205, 20, 159, 320, 22
+ LTEXT "", 206, 20, 185, 320, 25
+ PUSHBUTTON "ArtStation", 208, 20, 214, 100, 23
+ PUSHBUTTON "GitHub", 209, 130, 214, 100, 23
+ PUSHBUTTON "LayoutFix / Source", 210, 240, 214, 100, 23
+ AUTOCHECKBOX "", 211, 20, 245, 238, 15
+ LTEXT "", 212, 20, 263, 238, 23
+ DEFPUSHBUTTON "Done", IDOK, 275, 260, 65, 23
 END

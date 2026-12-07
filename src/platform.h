@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include "ui.h"
 extern HWND main_window;
 extern HANDLE worker_event;
 extern volatile LONG paused;

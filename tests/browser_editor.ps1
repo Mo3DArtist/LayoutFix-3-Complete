@@ -3,9 +3,14 @@ $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 public static class EditorDesktop {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, IntPtr title);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="FindWindowW")] public static extern IntPtr FindDialog(string cls, string title);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetDlgItemText(IntPtr window, int id, StringBuilder text, int count);
+    [DllImport("user32.dll")] public static extern uint IsDlgButtonChecked(IntPtr window, int id);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
@@ -26,6 +31,31 @@ function Wait-For($description, [scriptblock]$probe) {
         Start-Sleep -Milliseconds 120
     } while ([DateTime]::UtcNow -lt $timeout)
     throw "Timed out waiting for $description"
+}
+function Read-Control($dialog, $id) {
+    $text = [Text.StringBuilder]::new(512)
+    $null = [EditorDesktop]::GetDlgItemText($dialog, $id, $text, 512)
+    $text.ToString()
+}
+function Open-About($tray, $title) {
+    $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]106, [IntPtr]::Zero)
+    Wait-For $title {
+        $h = [EditorDesktop]::FindDialog('#32770', $title)
+        if ($h -ne [IntPtr]::Zero -and [EditorDesktop]::IsWindowVisible($h)) { $h }
+    }
+}
+function Save-About($dialog, $name) {
+    Add-Type -AssemblyName System.Drawing
+    $bounds = New-Object EditorDesktop+Rect
+    $null = [EditorDesktop]::SetForegroundWindow($dialog)
+    Start-Sleep -Milliseconds 350
+    if (![EditorDesktop]::GetWindowRect($dialog, [ref]$bounds)) { throw 'Missing About bounds' }
+    $bitmap = [Drawing.Bitmap]::new($bounds.Right-$bounds.Left, $bounds.Bottom-$bounds.Top)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size)
+        $bitmap.Save((Join-Path (Get-Location) $name), [Drawing.Imaging.ImageFormat]::Png)
+    } finally { $graphics.Dispose();$bitmap.Dispose() }
 }
 $chrome = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
 $profile = Join-Path ([IO.Path]::GetTempPath()) ('LayoutFix-chrome-' + [guid]::NewGuid())
@@ -82,7 +112,40 @@ try {
         Write-Host 'PASS persisted startup launch, path with spaces, background window and single instance'
         if (![EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)) { throw 'Tray command failed' }
         Wait-For 'removal of the startup command' { $null -eq (& $readStartup) } | Out-Null
-        Write-Host 'PASS startup registration and removal'
+        $languageKey = 'HKEY_CURRENT_USER\Software\LayoutFix'
+        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]108, [IntPtr]::Zero)
+        Wait-For 'saved English preference' { [Microsoft.Win32.Registry]::GetValue($languageKey, 'Language', $null) -eq 'en' } | Out-Null
+        $null = [EditorDesktop]::PostMessage($tray, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        if (!$utility.WaitForExit(5000)) { throw 'Settings test instance did not close' }
+        # A normal manual launch must preserve disabled startup and the UI language.
+        $utility = Start-Process $executable -PassThru
+        $tray = Wait-For 'restarted settings instance' {
+            $h = [EditorDesktop]::FindWindow('LayoutFixTrayV3', [IntPtr]::Zero)
+            if ($h -ne [IntPtr]::Zero) { $h }
+        }
+        if (& $readStartup) { throw 'Manual launch re-enabled disabled startup' }
+        $about = Open-About $tray 'About LayoutFix'
+        if ((Read-Control $about 202) -ne 'Wrong keyboard? One click. Keep typing.') { throw 'English About was not loaded after restart' }
+        if ((Read-Control $about 205) -ne 'Mohamed Fathi') { throw 'Developer name missing' }
+        if ((Read-Control $about 208) -ne 'ArtStation' -or (Read-Control $about 209) -ne 'GitHub') { throw 'Developer links missing' }
+        if ([EditorDesktop]::IsDlgButtonChecked($about, 211) -ne 0) { throw 'Startup should be unchecked' }
+        $check = [EditorDesktop]::GetDlgItem($about, 211)
+        $null = [EditorDesktop]::PostMessage($check, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For 'About startup enable' { ((& $readStartup) -eq $expected) -and ([EditorDesktop]::IsDlgButtonChecked($about, 211) -eq 1) } | Out-Null
+        $null = [EditorDesktop]::PostMessage($check, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        Wait-For 'About startup disable' { ($null -eq (& $readStartup)) -and ([EditorDesktop]::IsDlgButtonChecked($about, 211) -eq 0) } | Out-Null
+        Save-About $about 'about-en.png'
+        $null = [EditorDesktop]::PostMessage($about, 0x111, [IntPtr]1, [IntPtr]::Zero)
+        Wait-For 'closed English About' { ![EditorDesktop]::IsWindowVisible($about) } | Out-Null
+        $null = [EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]107, [IntPtr]::Zero)
+        Wait-For 'saved Arabic preference' { [Microsoft.Win32.Registry]::GetValue($languageKey, 'Language', $null) -eq 'ar' } | Out-Null
+        $about = Open-About $tray 'عن LayoutFix'
+        if ((Read-Control $about 211) -ne 'التشغيل مع ويندوز') { throw 'Arabic startup label missing' }
+        if ((Read-Control $about 202) -ne 'غلطة كيبورد؟ ضغطة وتكمل كلامك.') { throw 'Arabic About missing' }
+        Save-About $about 'about-ar.png'
+        $null = [EditorDesktop]::PostMessage($about, 0x111, [IntPtr]1, [IntPtr]::Zero)
+        Wait-For 'closed Arabic About' { ![EditorDesktop]::IsWindowVisible($about) } | Out-Null
+        Write-Host 'PASS startup registration/removal, disabled startup after relaunch, saved language, bilingual About and its startup checkbox' 
     }
     Start-Process $chrome -ArgumentList "--user-data-dir=`"$profile`" --no-first-run --no-default-browser-check --app=`"$page`""
     $browser = Wait-For 'the local editor' {

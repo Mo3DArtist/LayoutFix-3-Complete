@@ -17,6 +17,12 @@
 | `jlhl` | ع | تمام |
 | اثممخ | EN | `hello` |
 
+## اللغة ونافذة About
+
+اضغط أيقونة البرنامج بجوار الساعة واختار **العربية** أو **English**. القوائم، الرسائل ونافذة About بتتغير فورًا، واختيارك بيتحفظ للمرة الجاية. ده بيغيّر لغة الواجهة فقط؛ تصحيح الكتابة يفضل شغال في الاتجاهين.
+
+اختار **عن LayoutFix / About LayoutFix** لعرض الإصدار ومعلومات المطور **Mohamed Fathi** وروابط [ArtStation](https://www.artstation.com/mohamedfathi) و[GitHub](https://github.com/Mo3DArtist) وكود البرنامج. نافذة About فيها كمان اختيار **التشغيل مع ويندوز / Start with Windows**؛ شيل العلامة لإلغاء التشغيل التلقائي.
+
 ## التشغيل مع ويندوز
 
 اقفل النسخة القديمة من أيقونتها بجوار الساعة. فكّ الضغط في مجلد ثابت وشغّل `LayoutFix.exe`، وبعدها اضغط على أيقونته جنب الساعة وفعّل **التشغيل مع ويندوز** مرة واحدة. هتظهر علامة ✓ جنب الخيار وهتبدأ الأداة تلقائيًا مع تسجيل الدخول لحسابك.
@@ -44,3 +50,9 @@
 لتشغيل اختبار سطح المكتب، اقفل أي نسخة مفتوحة من الأداة وشغّل `BUILD.cmd test` على سطح مكتب تفاعلي. الاختبار بيفتح خانات كتابة تجريبية وبيستخدم الماوس وبيختبر تبديل لغة الكيبورد. اختبارات التحويل ومحاكاة المحررات موجودة في `build/`. [نتائج البناء والاختبارات](https://github.com/Mo3DArtist/LayoutFix-3-Complete/actions)
 
 قائمة الكلمات الإنجليزية مشتقة من SCOWL. [إشعارات الحقوق](THIRD-PARTY-NOTICES.txt)
+
+## English quick start
+
+Run `LayoutFix.exe`, then click its system tray icon and choose **English**. Type in your usual app; click the **ع** or **EN** suggestion to correct a keyboard-layout mistake and switch the input language. UI language is saved between sessions.
+
+Choose **About LayoutFix** for version information and developer links. Toggle **Start with Windows** in the tray menu or About window. Enabling it starts the app quietly in the background at sign-in; unchecking it removes automatic startup and stays disabled after reopening the app. Keep the executable in a permanent folder.

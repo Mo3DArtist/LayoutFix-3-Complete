@@ -593,7 +593,7 @@ static void switch_layout(Proposal *p) {
             if(t.layout==p->destination) return;
         }
     }
-    lf_status(L"اتصلّح النص. التطبيق لم يقبل تغيير لغة الكتابة.");
+    lf_status(lf_text(L"اتصلّح النص. التطبيق لم يقبل تغيير لغة الكتابة.",L"Text corrected. The app did not accept the keyboard layout change."));
 }
 static bool value_still_matches(Proposal *p,const wchar_t *expected) {
     IUIAutomationElement *focused=NULL;
@@ -615,39 +615,39 @@ static bool wait_selected(Proposal *p) {
 }
 static void apply_proposal(Proposal *fresh) {
     bool selected=false;
-    if(!released()) {lf_status(L"ارفع إيدك عن زر الماوس واضغط الأيقونة مرة تانية.");return;}
+    if(!released()) {lf_status(lf_text(L"ارفع إيدك عن زر الماوس واضغط الأيقونة مرة تانية.",L"Release the mouse button and click the badge again."));return;}
     if(!propose(fresh) || !current_or_extended(&current,fresh)) {
-        lf_status(L"اتغيّر النص أو مكان الكتابة. انتظر ظهور الاقتراح الجديد واضغطه.");return;
+        lf_status(lf_text(L"اتغيّر النص أو مكان الكتابة. انتظر ظهور الاقتراح الجديد واضغطه.",L"The text or typing position changed. Wait for a fresh suggestion and click it."));return;
     }
     if(fresh->value) {
         if(!value_still_matches(fresh,fresh->full_before)) return;
         if(FAILED(fresh->value->lpVtbl->SetValue(fresh->value,fresh->full_after))) {
-            lf_status(L"خانة الكتابة رفضت التصحيح.");return;
+            lf_status(lf_text(L"خانة الكتابة رفضت التصحيح.",L"The text field rejected the correction."));return;
         }
         for(int attempt=0;attempt<8;attempt++) {
             if(attempt) Sleep(25);
             if(!still_focused(&fresh->target,true)) return;
             if(value_still_matches(fresh,fresh->full_after)) {switch_layout(fresh);return;}
         }
-        lf_status(L"تعذّر تأكيد النص بعد التصحيح.");return;
+        lf_status(lf_text(L"تعذّر تأكيد النص بعد التصحيح.",L"Could not verify the corrected text."));return;
     }
     if(fresh->native) {
         if(!native_set(fresh,fresh->native_start,fresh->sel_b)) {
-            lf_status(L"خانة الكتابة رفضت تحديد النص للتصحيح.");return;
+            lf_status(lf_text(L"خانة الكتابة رفضت تحديد النص للتصحيح.",L"The text field rejected selection for correction."));return;
         }
     } else if(FAILED(fresh->span->lpVtbl->Select(fresh->span))) {
-        lf_status(L"التطبيق رفض تحديد النص للتصحيح.");return;
+        lf_status(lf_text(L"التطبيق رفض تحديد النص للتصحيح.",L"The app rejected selection for correction."));return;
     }
     selected=true;
     /* Modern text providers dispatch Select asynchronously. Poll the exact
        range and focused element before inserting, with a bounded wait. */
     if(!wait_selected(fresh)) {
-        lf_status(L"التطبيق لم يؤكد تحديد النص. حاول مرة تانية.");goto done;
+        lf_status(lf_text(L"التطبيق لم يؤكد تحديد النص. حاول مرة تانية.",L"The app did not confirm the selection. Please try again."));goto done;
     }
-    if(!insert(fresh)) {lf_status(L"التطبيق لم يقبل استبدال النص.");goto done;}
+    if(!insert(fresh)) {lf_status(lf_text(L"التطبيق لم يقبل استبدال النص.",L"The app did not accept the text replacement."));goto done;}
     selected=false;
     if(fresh->native?native_done(fresh):verified_result(fresh)) switch_layout(fresh);
-    else lf_status(L"تعذّر تأكيد الاستبدال في التطبيق.");
+    else lf_status(lf_text(L"تعذّر تأكيد الاستبدال في التطبيق.",L"Could not verify the replacement in this app."));
 done:
     if(selected) {
         if(fresh->native && native_selected(fresh)) native_set(fresh,fresh->sel_a,fresh->sel_b);
@@ -664,9 +664,9 @@ static void apply(void) {
 
 DWORD WINAPI lf_worker(void *unused) {
     (void)unused;
-    if(FAILED(CoInitializeEx(NULL,COINIT_MULTITHREADED))) {lf_status(L"تعذّر تشغيل خدمة الوصول للنص في ويندوز.");return 1;}
+    if(FAILED(CoInitializeEx(NULL,COINIT_MULTITHREADED))) {lf_status(lf_text(L"تعذّر تشغيل خدمة الوصول للنص في ويندوز.",L"Could not start Windows text accessibility."));return 1;}
     if(FAILED(CoCreateInstance(&automation_class,NULL,CLSCTX_INPROC_SERVER,&automation_iid,(void**)&automation)) || !automation){
-        lf_status(L"خدمة الوصول للنص غير متاحة. الاقتراحات تعمل في خانات ويندوز التقليدية.");
+        lf_status(lf_text(L"خدمة الوصول للنص غير متاحة. الاقتراحات تعمل في خانات ويندوز التقليدية.",L"Text accessibility is unavailable. Suggestions still work in traditional Windows text fields."));
     }
     Proposal *trial=calloc(1,sizeof(*trial));
     if(!trial) { RELEASE(automation);CoUninitialize();return 1; }
@@ -679,7 +679,7 @@ DWORD WINAPI lf_worker(void *unused) {
         if(InterlockedCompareExchange(&paused,0,0)) { clear_current();scanned=false;continue; }
         if(cmd>0) {
             if(cmd==serial && current.after[0]) apply();
-            else lf_status(L"الاقتراح اتحدّث. اضغط الأيقونة الجديدة.");
+            else lf_status(lf_text(L"الاقتراح اتحدّث. اضغط الأيقونة الجديدة.",L"The suggestion has changed. Click the new badge."));
             clear_current();scanned=false;continue;
         }
         Target t={0};bool active=target_now(&t);
