@@ -60,7 +60,19 @@ HFONT CreateFontW(int a,int b,int c,int d,int e,DWORD f,DWORD g,DWORD h,DWORD i,
 HRGN CreateRoundRectRgn(int a,int b,int c,int d,int e,int f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;return (HRGN)5;}
 int SetWindowRgn(HWND h,HRGN r,BOOL redraw){(void)h;(void)r;(void)redraw;return 1;}
 BOOL DeleteObject(HGDIOBJ o){(void)o;return TRUE;}
-BOOL Shell_NotifyIconW(DWORD a,NOTIFYICONDATAW *d){(void)a;if(d->uFlags&NIF_INFO)++statuses;return TRUE;}
+static int tray_failures, tray_attempts;
+static bool tray_timer_active;
+UINT_PTR SetTimer(HWND h,UINT_PTR id,UINT delay,void *callback) {
+    (void)h;(void)callback;assert(delay==2000);tray_timer_active=true;return id;
+}
+BOOL KillTimer(HWND h,UINT_PTR id) {
+    (void)h;assert(id==TRAY_RETRY_ID);tray_timer_active=false;return TRUE;
+}
+BOOL Shell_NotifyIconW(DWORD a,NOTIFYICONDATAW *d) {
+    if(d->uFlags&NIF_INFO)++statuses;
+    if(a==NIM_ADD) {++tray_attempts;if(tray_failures>0){--tray_failures;return FALSE;}}
+    return TRUE;
+}
 HMENU CreatePopupMenu(void){return NULL;}BOOL AppendMenuW(HMENU m,UINT f,UINT_PTR id,const wchar_t*s){(void)m;(void)f;(void)id;(void)s;return 0;}
 BOOL DestroyMenu(HMENU m){(void)m;return TRUE;}BOOL GetCursorPos(POINT *p){p->x=p->y=0;return TRUE;}
 BOOL SetForegroundWindow(HWND h){assert(!automatic_test);top=h;return TRUE;}

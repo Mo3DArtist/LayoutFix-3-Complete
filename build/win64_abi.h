@@ -98,7 +98,10 @@ HRESULT (*Select)(IUIAutomationTextRange*);} *lpVtbl;};
 #define WM_LBUTTONDBLCLK 0x203
 #define WM_RBUTTONUP 0x205
 #define WM_CONTEXTMENU 0x7b
+#define WM_TIMER 0x113
 #define WM_COMMAND 0x111
+UINT_PTR SetTimer(HWND,UINT_PTR,UINT,void*);
+BOOL KillTimer(HWND,UINT_PTR);
 #define WM_CLOSE 0x10
 #define WM_DESTROY 2
 #define WM_HOTKEY 0x312

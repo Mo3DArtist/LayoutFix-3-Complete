@@ -36,6 +36,13 @@ $arabic = [EditorDesktop]::LoadKeyboardLayout('00000401', 128)
 if ($english -eq [IntPtr]::Zero -or $arabic -eq [IntPtr]::Zero) { throw 'Keyboard layouts unavailable' }
 $window = [IntPtr]::Zero
 $executable = (Resolve-Path "$PSScriptRoot/../LayoutFix.exe").Path
+# Include spaces to test the stored Windows command line quoting.
+if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+    $install = Join-Path ([IO.Path]::GetTempPath()) ('LayoutFix startup test ' + [guid]::NewGuid())
+    New-Item -ItemType Directory $install | Out-Null
+    Copy-Item $executable (Join-Path $install 'LayoutFix.exe')
+    $executable = Join-Path $install 'LayoutFix.exe'
+}
 $utility = Start-Process $executable -PassThru
 try {
     # Check the actual tray command only on a disposable GitHub-hosted desktop.
@@ -45,11 +52,34 @@ try {
             if ($handle -ne [IntPtr]::Zero) { $handle }
         }
         $runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
-        $expected = '"' + $executable + '"'
+        $expected = '"' + $executable + '" --startup'
         $readStartup = { [Microsoft.Win32.Registry]::GetValue($runKey, 'LayoutFix', $null) }
         if (& $readStartup) { throw 'Unexpected pre-existing LayoutFix startup setting' }
         if (![EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)) { throw 'Tray command failed' }
         Wait-For 'the quoted startup command' { (& $readStartup) -eq $expected } | Out-Null
+        # Relaunch the exact persisted command with the working directory used
+        # by Windows, then run the browser correction test using this instance.
+        $null = [EditorDesktop]::PostMessage($tray, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+        if (!$utility.WaitForExit(5000)) { throw 'Startup test instance did not close' }
+        $command = & $readStartup
+        if ($command -ne $expected) { throw 'Startup setting did not persist after exit' }
+        $launch = New-Object System.Diagnostics.ProcessStartInfo
+        $launch.FileName = $command.Substring(1, $command.LastIndexOf('"') - 1)
+        $launch.Arguments = $command.Substring($command.LastIndexOf('"') + 1).Trim()
+        $launch.WorkingDirectory = "$env:WINDIR\System32"
+        $launch.UseShellExecute = $false
+        $utility = [Diagnostics.Process]::Start($launch)
+        $tray = Wait-For 'the background startup instance' {
+            $handle = [EditorDesktop]::FindWindow('LayoutFixTrayV3', [IntPtr]::Zero)
+            if ($handle -ne [IntPtr]::Zero) { $handle }
+        }
+        if ([EditorDesktop]::IsWindowVisible($tray)) { throw 'Startup opened a foreground window' }
+        $duplicate = [Diagnostics.Process]::Start($launch)
+        if (!$duplicate.WaitForExit(5000) -or $duplicate.ExitCode -ne 0) {
+            throw 'Duplicate startup instance did not exit successfully'
+        }
+        if ($utility.HasExited) { throw 'The original startup process exited' }
+        Write-Host 'PASS persisted startup launch, path with spaces, background window and single instance'
         if (![EditorDesktop]::PostMessage($tray, 0x111, [IntPtr]104, [IntPtr]::Zero)) { throw 'Tray command failed' }
         Wait-For 'removal of the startup command' { $null -eq (& $readStartup) } | Out-Null
         Write-Host 'PASS startup registration and removal'

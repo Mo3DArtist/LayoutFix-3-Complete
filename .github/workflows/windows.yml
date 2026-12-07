@@ -2,8 +2,7 @@ name: Build and test LayoutFix
 
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -41,12 +40,11 @@ jobs:
           & cmd /c 'BUILD.cmd test' 2>&1 | Tee-Object -FilePath desktop-test.log
           $result = $LASTEXITCODE
           if ($result -eq 77) {
-            'Desktop smoke test skipped because this runner has no interactive desktop.' >> $env:GITHUB_STEP_SUMMARY
-            exit 0
+            throw 'An interactive desktop is required to verify this Windows download.'
           }
           if ($result -ne 0) { exit $result }
           ./tests/browser_editor.ps1
-          'EDIT, RichEdit and Chrome passed one-click correction and layout switching. Startup registration and removal passed.' >> $env:GITHUB_STEP_SUMMARY
+          'EDIT, RichEdit and Chrome passed one-click correction and layout switching. Persisted background startup, single instance, registration and removal passed.' >> $env:GITHUB_STEP_SUMMARY
       - name: Package portable executable
         shell: pwsh
         run: ./scripts/package.ps1
@@ -68,10 +66,13 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    name: Publish tagged version
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release LayoutFix v'))
+    name: Publish Windows download
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: windows
     runs-on: ubuntu-latest
+    concurrency:
+      group: layoutfix-release
+      queue: max
     permissions:
       contents: write
     steps:
@@ -80,26 +81,8 @@ jobs:
         with:
           name: LayoutFix-Win11-x64
           path: release
-      - name: Publish Windows download
+      - name: Publish tested Windows files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version="$GITHUB_REF_NAME"
-          else
-            version="${HEAD_MESSAGE%%$'\n'*}"
-            version="${version#Release LayoutFix }"
-          fi
-          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          files=(release/LayoutFix.exe release/dist/LayoutFix-Win11-x64.zip release/dist/SHA256SUMS.txt)
-          if [[ -f media/LayoutFix-demo.mp4 ]]; then files+=(media/LayoutFix-demo.mp4); fi
-          if gh release view "$version" >/dev/null 2>&1; then
-            echo "Release $version already exists"
-          else
-            notes=(--generate-notes)
-            if [[ -f "releases/$version.md" ]]; then notes=(--notes-file "releases/$version.md"); fi
-            gh release create "$version" "${files[@]}" --target "$GITHUB_SHA" --title "LayoutFix $version" "${notes[@]}"
-          fi
+        run: bash scripts/release.sh

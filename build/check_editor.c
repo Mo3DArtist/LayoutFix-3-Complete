@@ -180,6 +180,18 @@ static void state(const wchar_t *s){
 int main(void){
     main_window=(HWND)900;popup=(HWND)901;worker_event=(HANDLE)905;
     prepare_provider();
+    tray_failures=2;
+    restore_tray();
+    assert(!tray_added && tray_timer_active);
+    ControllerProc(main_window, WM_TIMER, TRAY_RETRY_ID, 0);
+    assert(!tray_added && tray_timer_active);
+    ControllerProc(main_window, WM_TIMER, TRAY_RETRY_ID, 0);
+    assert(tray_added && !tray_timer_active && tray_attempts==3);
+    tray_restart=WM_APP+55;tray_failures=1;
+    ControllerProc(main_window, tray_restart, 0, 0);
+    assert(!tray_added && tray_timer_active);
+    ControllerProc(main_window, WM_TIMER, TRAY_RETRY_ID, 0);
+    assert(tray_added && !tray_timer_active);
     ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);
     assert(lf_startup_enabled());
     ControllerProc(main_window, WM_COMMAND, STARTUP_ID, 0);

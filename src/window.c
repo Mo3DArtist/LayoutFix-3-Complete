@@ -15,7 +15,7 @@ static RECT hint_bounds;
 static int badge_dpi;
 static bool tray_added;
 
-enum { TRAY_MSG=WM_APP+12, MSG_RUNNING=WM_APP+13, PAUSE_ID=101, QUIT_ID, HELP_ID, STARTUP_ID };
+enum { TRAY_MSG=WM_APP+12, MSG_RUNNING=WM_APP+13, PAUSE_ID=101, QUIT_ID, HELP_ID, STARTUP_ID, TRAY_RETRY_ID };
 static const wchar_t *const help_text=
     L"اكتب في الشات عادي. لما تكتب بلغة كيبورد غلط، هتظهر ع أو EN جنب آخر حرف. "
     L"اضغط الأيقونة مرة واحدة لتصحيح الكلام وتبديل الكيبورد.";
@@ -34,6 +34,11 @@ static void tray_icon(DWORD operation,const wchar_t *info) {
     }
     BOOL ok=Shell_NotifyIconW(operation,&data);
     if(operation==NIM_ADD) tray_added=ok!=FALSE;
+}
+static void restore_tray(void) {
+    tray_icon(NIM_ADD, NULL);
+    if (tray_added) KillTimer(main_window, TRAY_RETRY_ID);
+    else SetTimer(main_window, TRAY_RETRY_ID, 2000, NULL);
 }
 void lf_request(LONG cmd) {
     InterlockedExchange(&worker_command,cmd);SetEvent(worker_event);
@@ -161,8 +166,11 @@ static void show_menu(void) {
     if(cmd) PostMessageW(main_window,WM_COMMAND,cmd,0);
 }
 static LRESULT CALLBACK ControllerProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
-    if(tray_restart && msg==tray_restart){tray_icon(NIM_ADD,NULL);return 0;}
+    if(tray_restart && msg==tray_restart){restore_tray();return 0;}
     switch(msg) {
+    case WM_TIMER:
+        if (w == TRAY_RETRY_ID) { restore_tray(); return 0; }
+        break;
     case MSG_HINT: {
         Hint hint;
         AcquireSRWLockShared(&relay_lock);hint=latest_hint;ReleaseSRWLockShared(&relay_lock);
@@ -196,6 +204,7 @@ static LRESULT CALLBACK ControllerProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
         }
         break;
     case WM_DESTROY:
+        KillTimer(hwnd, TRAY_RETRY_ID);
         if(tray_added) tray_icon(NIM_DELETE,NULL);
         if(worker_event) lf_request(CMD_STOP);
         PostQuitMessage(0);return 0;
@@ -214,11 +223,12 @@ static void make_tooltip(HINSTANCE app) {
     SendMessageW(tip,TTM_SETDELAYTIME,TTDT_INITIAL,400);
 }
 int WINAPI wWinMain(HINSTANCE app,HINSTANCE previous,wchar_t *args,int show) {
-    (void)previous;(void)args;(void)show;
+    (void)previous;(void)show;
+    bool startup = lf_equal(args, L"--startup");
     HANDLE mutex=CreateMutexW(NULL,FALSE,L"Local\\LayoutFix.OneClick.3");
     if(mutex && GetLastError()==ERROR_ALREADY_EXISTS) {
         HWND running=FindWindowW(L"LayoutFixTrayV3",NULL);
-        if(running) PostMessageW(running,MSG_RUNNING,0,0);
+        if(running && !startup) PostMessageW(running,MSG_RUNNING,0,0);
         CloseHandle(mutex);return 0;
     }
     HWND older=FindWindowW(L"LayoutFixTrayV2",NULL);
@@ -239,12 +249,12 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE previous,wchar_t *args,int show) {
     if(!popup) return 1;
     worker_event=CreateEventW(NULL,FALSE,FALSE,NULL);if(!worker_event) return 1;
     make_tooltip(app);
-    tray_restart=RegisterWindowMessageW(L"TaskbarCreated");tray_icon(NIM_ADD,NULL);
-    if(!tray_added) { MessageBoxW(NULL,L"تعذّر إظهار أيقونة LayoutFix بجوار الساعة.",L"LayoutFix",MB_ICONINFORMATION);return 1; }
+    tray_restart=RegisterWindowMessageW(L"TaskbarCreated");
+    restore_tray();
     HANDLE thread=CreateThread(NULL,0,lf_worker,NULL,0,NULL);
     if(!thread) {tray_icon(NIM_DELETE,NULL);return 1;}
     CloseHandle(thread);
-    tray_icon(NIM_MODIFY,L"LayoutFix شغّالة. اضغط ع أو EN بجانب كلامك لتصحيحه.");
+    if (!startup) tray_icon(NIM_MODIFY,L"LayoutFix شغّالة. اضغط ع أو EN بجانب كلامك لتصحيحه.");
     MSG msg;
     while(GetMessageW(&msg,NULL,0,0)>0) {TranslateMessage(&msg);DispatchMessageW(&msg);}
     if(mutex) CloseHandle(mutex);
